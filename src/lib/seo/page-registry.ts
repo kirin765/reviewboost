@@ -352,7 +352,7 @@ const publicRecords: SeoPageRecord[] = [
 ];
 
 const blogRecordMetaBySlug: Record<string, BlogRecordMeta> = {
-  "review-policy-disclosure-data-audit": { updatedAt: "2026-10-21", primaryKeyword: "후기 운영 정책 공개" },
+  "review-policy-disclosure-data-audit": { updatedAt: "2026-12-02", primaryKeyword: "후기 운영 정책 공개" },
   "reviewboost-extension-excel-guide": { updatedAt: "2026-09-24", primaryKeyword: "리뷰 엑셀 다운로드" },
   "cafe24-review-migration-checklist": {
     updatedAt: "2026-10-30",
