@@ -23,7 +23,6 @@ export type BlogCtaIntent = "collection" | "analysis" | "none";
 const collectionBlogSlugs = new Set([
   "review-policy-disclosure-data-audit",
   "reviewboost-extension-excel-guide",
-  "coupang-review-csv-export",
   "review-collection-methods-comparison"
 ]);
 
@@ -776,77 +775,6 @@ export const blogPosts: BlogPost[] = [
       {
         type: "callout",
         text: "ReviewBoost로 리뷰를 카테고리별로 분석하면, 지금 어떤 이유로 별점이 떨어지고 있는지 3분 만에 파악할 수 있습니다."
-      }
-    ]
-  },
-  {
-    slug: "coupang-review-csv-export",
-    title: "쿠팡 리뷰 CSV 추출하는 방법",
-    summary:
-      "쿠팡에서 리뷰 데이터를 CSV로 추출하고, ReviewBoost에 업로드하여 감성 분석과 카테고리 분류를 자동으로 실행하는 단계별 가이드입니다.",
-    tag: "CSV 활용",
-    content: [
-      { type: "h2", text: "쿠팡 리뷰 데이터, 직접 가져올 수 있다" },
-      {
-        type: "p",
-        text: "쿠팡 파트너스에서는 내 상품의 리뷰 데이터를 CSV로 내려받을 수 있습니다. 이 데이터를 분석 도구에 연결하면 감에 의존하던 운영을 데이터 기반으로 바꿀 수 있습니다."
-      },
-      { type: "h2", text: "쿠팡 파트너스에서 리뷰 CSV 추출하기" },
-      {
-        type: "ol",
-        items: [
-          "쿠팡 파트너스(wing.coupang.com) 로그인",
-          "상단 메뉴에서 \"상품관리\" 클릭",
-          "좌측 메뉴에서 \"리뷰 관리\" 선택",
-          "조회할 기간(최대 90일) 설정",
-          "\"엑셀 다운로드\" 버튼 클릭",
-          ".xlsx 또는 .csv 파일 저장"
-        ]
-      },
-      { type: "h2", text: "다운로드한 파일 확인하기" },
-      {
-        type: "p",
-        text: "파일을 열면 분석에 필요한 핵심 컬럼이 포함되어 있는지 먼저 점검하세요. 컬럼명이 조금 달라도 ReviewBoost의 매핑 단계에서 쉽게 연결할 수 있습니다."
-      },
-      {
-        type: "ul",
-        items: ["리뷰 ID", "상품명", "별점 (1~5)", "리뷰 본문", "작성일", "도움이 돼요 수"]
-      },
-      { type: "h2", text: "ReviewBoost에 업로드하기" },
-      {
-        type: "ol",
-        items: [
-          "reviewboost.co.kr 접속 후 \"분석 시작\" 클릭",
-          "CSV 파일 업로드 (최대 6MB, 최대 약 3만 행)",
-          "컬럼 매핑: \"리뷰 본문\" → 리뷰 텍스트, \"별점\" → 평점, \"작성일\" → 날짜",
-          "\"분석 시작\" 버튼 클릭"
-        ]
-      },
-      { type: "h2", text: "분석 완료 후 확인할 것들" },
-      {
-        type: "ul",
-        items: [
-          "감성 분포 (긍정/중립/부정 비율)",
-          "카테고리별 리뷰 수 (배송/품질/가격/사용성/CS)",
-          "부정 키워드 Top 10",
-          "우선순위 점수 (0~100)",
-          "AI 개선 제안 (상세페이지 문구, CS 템플릿, FAQ)"
-        ]
-      },
-      { type: "h2", text: "자주 묻는 질문" },
-      { type: "h3", text: "Q. 쿠팡 파트너스에 리뷰 관리 메뉴가 안 보여요" },
-      {
-        type: "p",
-        text: "일부 계정은 판매 실적이나 권한 상태에 따라 메뉴가 제한될 수 있습니다. 쿠팡 파트너스 고객센터에 문의하거나, 필요한 경우 수동 수집 방식을 임시 대안으로 활용하세요."
-      },
-      { type: "h3", text: "Q. xlsx 파일도 올릴 수 있나요" },
-      {
-        type: "p",
-        text: "네, 그대로 올리시면 됩니다. 스마트스토어 판매자센터는 리뷰를 xlsx로 내려주는데, 변환 없이 바로 업로드할 수 있습니다. .csv도 물론 됩니다. 혹시 파일이 열리지 않는다는 안내가 나오면 엑셀에서 한 번 열었다가 다시 저장한 뒤 올려주세요."
-      },
-      {
-        type: "callout",
-        text: "샘플 CSV가 있으면 reviewboost.co.kr에서 바로 테스트해볼 수 있습니다. 회원가입 없이도 샘플 파일로 분석 결과를 확인할 수 있어요."
       }
     ]
   },

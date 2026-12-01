@@ -374,10 +374,6 @@ const blogRecordMetaBySlug: Record<string, BlogRecordMeta> = {
     updatedAt: "2026-03-31",
     primaryKeyword: "쿠팡 별점 낮아지는 이유"
   },
-  "coupang-review-csv-export": {
-    updatedAt: "2026-03-31",
-    primaryKeyword: "쿠팡 리뷰 CSV 추출"
-  },
   "increase-coupang-sales-with-reviews": {
     updatedAt: "2026-03-31",
     primaryKeyword: "쿠팡 매출 올리는 법"
