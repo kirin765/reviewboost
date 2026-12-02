@@ -1053,4 +1053,82 @@ describe("POST /api/billing/webhook", () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it("labels a known other SaaS product (naver-map-exporter) instead of '기타 상품'", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true } as Response);
+    process.env.BILLING_NOTIFY_TELEGRAM_BOT_TOKEN = "notifybot";
+    process.env.BILLING_NOTIFY_TELEGRAM_CHAT_ID = "111";
+    try {
+      const req = signedRequest({
+        event_type: "transaction.completed",
+        event_id: "evt_nme",
+        data: {
+          id: "txn_nme",
+          customer_id: "ctm_nme",
+          customer: { email_address: "nme@example.com" },
+          subscription_id: "sub_nme",
+          status: "completed",
+          currency_code: "KRW",
+          details: { totals: { total: "4900" } },
+          items: [
+            {
+              price: {
+                id: "pri_01m89vwyydmxre5y7ky55cysv5",
+                product_id: "pro_01m89vwyght1jz2afagweqmgbm",
+                description: "네이버지도 업체목록 저장 Pro 월 구독"
+              }
+            }
+          ]
+        }
+      });
+
+      const res = await POST(req);
+
+      expect(res.status).toBe(200);
+      const body = JSON.parse(String((fetchSpy.mock.calls[0][1] as RequestInit).body));
+      expect(body.text).toContain("SaaS: 네이버지도 업체목록 저장 (naver-map-exporter)");
+      expect(body.text).toContain("상품: 네이버지도 업체목록 저장 Pro 월 구독 (pro_01m89vwyght1jz2afagweqmgbm)");
+      expect(body.text).toContain("상태: 구독 정상(다른 SaaS)");
+      expect(body.text).not.toContain("기타 상품");
+      expect(body.text).not.toContain("외부 상품");
+    } finally {
+      delete process.env.BILLING_NOTIFY_TELEGRAM_BOT_TOKEN;
+      delete process.env.BILLING_NOTIFY_TELEGRAM_CHAT_ID;
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("identifies another SaaS from checkout custom_data.saas when the product is unregistered", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true } as Response);
+    process.env.BILLING_NOTIFY_TELEGRAM_BOT_TOKEN = "notifybot";
+    process.env.BILLING_NOTIFY_TELEGRAM_CHAT_ID = "111";
+    try {
+      const req = signedRequest({
+        event_type: "transaction.completed",
+        event_id: "evt_custom_saas",
+        data: {
+          id: "txn_custom_saas",
+          custom_data: { saas: "naver-map-exporter", saas_plan: "pro", installId: "install-1234" },
+          customer_id: "ctm_custom_saas",
+          customer: { email_address: "custom@example.com" },
+          subscription_id: "sub_custom_saas",
+          status: "completed",
+          currency_code: "KRW",
+          details: { totals: { total: "4900" } },
+          items: [{ price: { id: "pri_not_registered_yet" } }]
+        }
+      });
+
+      const res = await POST(req);
+
+      expect(res.status).toBe(200);
+      const body = JSON.parse(String((fetchSpy.mock.calls[0][1] as RequestInit).body));
+      expect(body.text).toContain("SaaS: 네이버지도 업체목록 저장 (naver-map-exporter)");
+      expect(body.text).toContain("상태: 구독 정상(다른 SaaS)");
+    } finally {
+      delete process.env.BILLING_NOTIFY_TELEGRAM_BOT_TOKEN;
+      delete process.env.BILLING_NOTIFY_TELEGRAM_CHAT_ID;
+      fetchSpy.mockRestore();
+    }
+  });
 });

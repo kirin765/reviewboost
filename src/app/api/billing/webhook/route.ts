@@ -9,6 +9,7 @@ import {
 import { findUserIdByEmail } from "@/lib/clerk_bridge";
 import { recordFunnelEvent, recordFunnelEventOnce } from "@/lib/db/queries";
 import { fetchPaddleCustomerEmail, paddlePlanForPriceId } from "@/lib/paddle";
+import { resolveSaasProduct, type SaasProduct } from "@/lib/saas-products";
 import {
   extractCustomerEmail,
   extractCustomerId,
@@ -223,25 +224,41 @@ function planLabel(tier: string): string {
 /** 알림의 상태 문구. ReviewBoost 결제를 외부 상품처럼 보이지 않게 한다. */
 function paymentStatusLabel(args: {
   reviewBoost: boolean;
+  saasKnown: boolean;
+  subscriptionId: string | null;
   managed: boolean;
   pending: boolean;
 }): string {
-  if (!args.reviewBoost) return "외부 상품(구독 미관리)";
+  if (!args.reviewBoost) {
+    if (args.saasKnown) {
+      return args.subscriptionId ? "구독 정상(다른 SaaS)" : "단건 결제(다른 SaaS)";
+    }
+    return "외부 상품(구독 미관리)";
+  }
   if (args.pending) return "계정 미연결(pending)";
   if (args.managed) return "구독 반영 완료";
   return "구독 반영 실패(확인 필요)";
 }
 
-/** 알림에 표시할 상품/플랜 라벨. ReviewBoost 플랜이 아니면 price/product id 로 표기한다. */
-function paymentProductLabel(
-  planTier: string | null,
-  priceId: string | null,
-  productId: string | null
-): string {
+/** 알림에 표시할 상품/플랜 라벨. 다른 SaaS 는 가격 설명(상품명)으로 구분한다. */
+function paymentProductLabel(args: {
+  planTier: string | null;
+  priceId: string | null;
+  productId: string | null;
+  priceDescription: string | null;
+  saas: SaasProduct | null;
+}): string {
+  const { planTier, priceId, productId, priceDescription, saas } = args;
   if (planTier === "basic" || planTier === "pro" || planTier === "extension") {
     return planLabel(planTier);
   }
   const ref = productId ?? priceId;
+  if (saas) {
+    const detail = priceDescription?.trim() || saas.name;
+    return ref ? `${detail} (${ref})` : detail;
+  }
+  const fallbackDetail = priceDescription?.trim();
+  if (fallbackDetail) return ref ? `${fallbackDetail} (${ref})` : fallbackDetail;
   return ref ? `기타 상품(${ref})` : "알 수 없음";
 }
 
@@ -264,6 +281,19 @@ function extractProductId(data: unknown): string | null {
   return asTrimmedString(first?.product_id) ?? asTrimmedString(price?.product_id);
 }
 
+/** 결제 상품의 사람이 읽는 설명 추출(items[0].price.description/name). SaaS 구분 라벨용. */
+function extractPriceDescription(data: unknown): string | null {
+  const record = asRecord(data);
+  const items = Array.isArray(record?.items)
+    ? record.items
+    : Array.isArray(asRecord(record?.items)?.data)
+      ? (asRecord(record?.items)?.data as unknown[])
+      : [];
+  const first = asRecord(items[0]);
+  const price = asRecord(first?.price);
+  return asTrimmedString(price?.description) ?? asTrimmedString(price?.name);
+}
+
 /**
  * ReviewBoost 결제인지 판별한다. 계정 공용(모든 상품) 알림을 받으므로, 외부 상품 결제에는
  * ReviewBoost entitlement/실패 알림을 적용하지 않도록 이 함수로 게이팅한다.
@@ -272,6 +302,8 @@ function extractProductId(data: unknown): string | null {
 function isReviewBoostTransaction(data: unknown): boolean {
   const record = asRecord(data);
   const customData = asRecord(record?.custom_data);
+  // 다른 SaaS 가 custom_data.saas 로 자기 결제임을 명시하면 ReviewBoost 로 오인하지 않는다.
+  if (asTrimmedString(customData?.saas)) return false;
   if (asTrimmedString(customData?.user_id)) return true;
   const declaredPlan = asTrimmedString(customData?.plan_tier);
   if (declaredPlan === "basic" || declaredPlan === "pro" || declaredPlan === "extension") return true;
@@ -337,6 +369,8 @@ async function notifyPaymentReceived(args: {
   planTier: string | null;
   priceId: string | null;
   productId: string | null;
+  priceDescription: string | null;
+  saas: SaasProduct | null;
   subscriptionId: string | null;
   transactionId: string | null;
   total: number | null;
@@ -366,6 +400,8 @@ async function notifyPaymentReceived(args: {
       paddle_subscription_id: args.subscriptionId,
       paddle_price_id: args.priceId,
       paddle_product_id: args.productId,
+      saas_app: args.saas?.app ?? null,
+      saas_name: args.saas?.name ?? null,
       customer_id: args.customerId,
       email: args.customerEmail,
       plan_tier: args.planTier,
@@ -388,11 +424,20 @@ async function notifyPaymentReceived(args: {
   const customer = args.customerEmail ?? (args.userId ? `uid:${args.userId}` : "알 수 없음");
   const lines = [
     "[Paddle] 신규 결제",
-    `상품: ${paymentProductLabel(args.planTier, args.priceId, args.productId)}`,
+    args.saas ? `SaaS: ${args.saas.name} (${args.saas.app})` : null,
+    `상품: ${paymentProductLabel({
+      planTier: args.planTier,
+      priceId: args.priceId,
+      productId: args.productId,
+      priceDescription: args.priceDescription,
+      saas: args.saas
+    })}`,
     amount ? `금액: ${amount}` : null,
     `고객: ${customer}`,
     `상태: ${paymentStatusLabel({
       reviewBoost: args.reviewBoost,
+      saasKnown: Boolean(args.saas),
+      subscriptionId: args.subscriptionId,
       managed: args.managed,
       pending: args.pending
     })}`,
@@ -421,10 +466,12 @@ function buildPaymentNotification(args: {
   const record = asRecord(args.data);
   const customData = asRecord(record?.custom_data);
   const priceId = extractPriceId(args.data);
+  const productId = extractProductId(args.data);
   const planTier =
     args.receipt?.planTier ??
     asTrimmedString(customData?.plan_tier) ??
     paddlePlanForPriceId(priceId);
+  const reviewBoost = planTier === "basic" || planTier === "pro" || planTier === "extension";
 
   return {
     attribution: sanitizeCheckoutAttribution(customData),
@@ -435,7 +482,11 @@ function buildPaymentNotification(args: {
     customerEmail: args.receipt?.customerEmail ?? extractCustomerEmail(args.data),
     planTier,
     priceId,
-    productId: extractProductId(args.data),
+    productId,
+    priceDescription: extractPriceDescription(args.data),
+    saas: reviewBoost
+      ? { app: "reviewboost", name: "ReviewBoost" }
+      : resolveSaasProduct({ productId, priceId, customData }),
     subscriptionId: args.receipt?.subscriptionId ?? asTrimmedString(record?.subscription_id) ?? null,
     transactionId: extractTransactionId(args.data, args.eventId),
     ...extractPaymentTotals(args.data),
