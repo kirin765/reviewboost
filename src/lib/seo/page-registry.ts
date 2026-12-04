@@ -254,12 +254,12 @@ const publicRecords: SeoPageRecord[] = [
   {
     section: "help",
     slug: "coupang-review-csv-export",
-    title: "쿠팡 리뷰 엑셀·CSV 다운로드 방법",
+    title: "쿠팡 리뷰 크롤링 없이 엑셀·CSV로 받는 방법",
     description:
-      "쿠팡 상품 리뷰를 ReviewBoost 확장 프로그램으로 엑셀·CSV로 저장하는 방법. 하루 50개 무료 수집, 파일 항목, 이미지 URL, 수집 오류 해결 방법을 확인하세요.",
-    primaryKeyword: "쿠팡 리뷰 CSV 추출",
+      "파이썬 크롤링 코드 없이 쿠팡 상품 리뷰를 Chrome 확장 프로그램으로 엑셀·CSV로 저장하는 방법. 하루 50개 무료, 파일 항목, 쿠팡 약관 주의점, 수집 오류 해결 방법을 확인하세요.",
+    primaryKeyword: "쿠팡 리뷰 크롤링",
     canonicalPath: "/help/coupang-review-csv-export",
-    updatedAt: "2026-11-02",
+    updatedAt: "2026-12-04",
     schema: ["article"],
     indexable: true,
     breadcrumbs: breadcrumbs(
