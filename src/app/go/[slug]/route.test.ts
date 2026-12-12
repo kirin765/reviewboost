@@ -119,3 +119,12 @@ describe("GET /go/[slug]", () => {
     expect(res.headers.get("location")).toBe(STORE);
   });
 });
+
+it("counts Excel referral clicks separately and redirects to Reviewisa", async () => {
+  const slug = "reviewisa-cafe24-extension-xlsx";
+  const res = await GET(goRequest(`/go/${slug}`), context(slug));
+  expect(res.status).toBe(302);
+  expect(res.headers.get("location")).toBe(STORE);
+  expect(mocks.recordFunnelEvent).toHaveBeenCalledWith("outbound_click", null,
+    expect.objectContaining({ slug, campaign: "reviewisa-cafe24", isBot: false }));
+});

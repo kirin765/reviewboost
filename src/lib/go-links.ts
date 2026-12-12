@@ -24,6 +24,13 @@ export const GO_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 export const goLinks: GoLink[] = [
   {
+    slug: "reviewisa-cafe24-extension-xlsx",
+    destination: "https://store.cafe24.com/kr/apps/43542",
+    label: "리뷰이사 카페24 앱스토어 (확장 엑셀 다운로드)",
+    campaign: "reviewisa-cafe24",
+    createdAt: "2026-12-12"
+  },
+  {
     slug: "reviewisa-cafe24-story-20261031",
     destination: "https://store.cafe24.com/kr/apps/43542",
     label: "리뷰이사 카페24 앱스토어 (스토리 2026-10-31)",
