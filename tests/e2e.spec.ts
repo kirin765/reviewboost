@@ -23,30 +23,45 @@ async function signInTestUser(page: Page) {
 }
 
 test.describe("ReviewBoost E2E — public pages", () => {
-  for (const authenticated of [false, true]) {
-    test(`checkout explains billing before an explicit click (${authenticated ? "signed in" : "guest"})`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.route("**/api/extension/usage", route => route.fulfill({
-        json: { authenticated, tier: authenticated ? "free" : "anonymous", day: "2026-10-14", limit: 50, used: 0, remaining: 50 }
-      }));
-      await page.route("**/api/billing/claim", route => route.fulfill({ json: { claimed: 0 } }));
-      let checkoutRequests = 0;
-      await page.route("**/api/billing/checkout", route => {
-        checkoutRequests += 1;
-        return route.fulfill({ status: 503, json: { error: "테스트 결제 요청 확인" } });
-      });
-      await page.goto("/extension-connect?checkout=1");
-      await expect(page.getByText("오늘 4,900원 결제 · 부가세 포함")).toBeVisible();
-      await expect(page.getByText(/결제창의 미래 날짜는/)).toBeVisible();
-      await expect(page.getByRole("link", { name: "구독 관리 / 해지 — Paddle 고객지원" })).toHaveAttribute("href", "https://paddle.net/contact");
-      expect(checkoutRequests).toBe(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.screenshot({ path: `/tmp/reviewboost-checkout-${authenticated ? "member" : "guest"}.png`, fullPage: true });
-      await page.getByRole("button", { name: "월 4,900원 구독하기" }).click();
-      await expect(page.getByText("테스트 결제 요청 확인")).toBeVisible();
-      expect(checkoutRequests).toBe(1);
+  test("checkout explains billing before an explicit click (signed in)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/extension/usage", route => route.fulfill({
+      json: { authenticated: true, tier: "free", day: "2026-10-14", limit: 50, used: 0, remaining: 50 }
+    }));
+    await page.route("**/api/billing/claim", route => route.fulfill({ json: { claimed: 0 } }));
+    let checkoutRequests = 0;
+    await page.route("**/api/billing/checkout", route => {
+      checkoutRequests += 1;
+      return route.fulfill({ status: 503, json: { error: "테스트 결제 요청 확인" } });
     });
-  }
+    await page.goto("/extension-connect?checkout=1");
+    await expect(page.getByText("오늘 4,900원 결제 · 부가세 포함")).toBeVisible();
+    await expect(page.getByText(/결제창의 미래 날짜는/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "구독 관리 / 해지 — Paddle 고객지원" })).toHaveAttribute("href", "https://paddle.net/contact");
+    expect(checkoutRequests).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: "/tmp/reviewboost-checkout-member.png", fullPage: true });
+    await page.getByRole("button", { name: "월 4,900원 구독하기" }).click();
+    await expect(page.getByText("테스트 결제 요청 확인")).toBeVisible();
+    expect(checkoutRequests).toBe(1);
+  });
+
+  test("logged-out visitors must log in before checkout", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/extension/usage", route => route.fulfill({
+      json: { authenticated: false, tier: "anonymous", day: "2026-10-14", limit: 50, used: null, remaining: null }
+    }));
+    let checkoutRequests = 0;
+    page.on("request", request => { if (request.url().includes("/api/billing/checkout")) checkoutRequests += 1; });
+    await page.goto("/extension-connect?ext=test-extension&checkout=1");
+    await expect(page.getByText("구독 결제는 로그인한 뒤에 할 수 있어요.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "월 4,900원 구독하기" })).toHaveCount(0);
+    const login = await page.getByRole("link", { name: "로그인하고 연결하기" }).getAttribute("href");
+    expect(decodeURIComponent(login ?? "")).toContain("/extension-connect?ext=test-extension&checkout=1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: "/tmp/reviewboost-checkout-guest.png", fullPage: true });
+    expect(checkoutRequests).toBe(0);
+  });
 
   test("optional survey appears after paid extension connection and can be skipped", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

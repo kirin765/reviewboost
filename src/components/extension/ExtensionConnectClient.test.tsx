@@ -40,6 +40,19 @@ describe("extension payment recovery", () => {
     expect(mocks.checkout).not.toHaveBeenCalled();
   });
 
+  it("requires login before offering checkout to a logged-out visitor", async () => {
+    mocks.query = "ext=abc&checkout=1";
+    vi.stubGlobal("fetch", vi.fn(() => response(guest)));
+    render(<ExtensionConnectClient />);
+    await flush();
+    expect(screen.getByText("구독 결제는 로그인한 뒤에 할 수 있어요.")).toBeTruthy();
+    const login = screen.getByRole("link", { name: "로그인하고 연결하기" }).getAttribute("href") ?? "";
+    expect(decodeURIComponent(login)).toContain("/extension-connect?ext=abc&checkout=1");
+    expect(screen.getByRole("link", { name: "회원가입하고 연결하기" }).getAttribute("href")).toContain("/signup?next=");
+    expect(mocks.checkout).not.toHaveBeenCalled();
+    expect(screen.queryByText("오늘 4,900원 결제 · 부가세 포함")).toBeNull();
+  });
+
   it("does not open checkout while the paid account status is still loading", async () => {
     mocks.query = "checkout=1";
     let finish!: (r: Response) => void;

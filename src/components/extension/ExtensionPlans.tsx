@@ -33,7 +33,7 @@ export default function ExtensionPlans({ placement }: { placement: string }) {
             <li>같은 엑셀·CSV 내보내기, 더 넉넉한 수집량</li>
           </ul>
           <Link href="/extension-connect?checkout=1" className={buttonStyles({ variant: "primary" })}>월 4,900원으로 시작</Link>
-          <p className="text-pretty text-sm leading-6 text-[var(--rb-muted-strong)]">월 자동 갱신 구독입니다. 결제 후 같은 이메일로 로그인해 확장 프로그램을 연결하세요.</p>
+          <p className="text-pretty text-sm leading-6 text-[var(--rb-muted-strong)]">월 자동 갱신 구독입니다. 로그인한 뒤 결제하면 구독이 계정에 바로 연결됩니다.</p>
         </section>
       </div>
       <p className="mt-5 text-pretty text-sm leading-7 text-[var(--rb-muted-strong)]">모든 플랜에서 1회 최대 2,000개까지 수집합니다. 실제 수집량은 공개 리뷰와 쇼핑몰의 접근 제한에 따라 달라집니다. AI 분석 한도는 별도이며, Basic·Pro에는 Extension 플랜이 포함됩니다.</p>

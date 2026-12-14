@@ -8,8 +8,8 @@ import { useCallback, useRef, useState } from "react";
  * Paddle Checkout Overlay 결제 버튼 — 별도 페이지 이동 없이 현재 페이지 위에
  * 결제창을 띄운다. 서버(/api/billing/checkout, mode=overlay)가 내려준
  * priceId/clientToken 으로 Paddle.js Checkout.open 을 호출한다.
- * 로그인하지 않아도(게스트) 사용 가능 — 이메일은 Paddle 이 수집하고,
- * 나중에 같은 이메일로 로그인하면 구독이 자동 연결된다.
+ * 로그인한 사용자만 결제할 수 있다 — 서버가 비로그인 요청을 401 로 거절하며,
+ * 결제창에 넘기는 custom_data.user_id 로 구독이 결제 즉시 이 계정에 연결된다.
  */
 
 type OverlayConfig = {
@@ -87,6 +87,7 @@ export default function PaddleCheckoutOverlay({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ plan, mode: "overlay", analytics: await getCheckoutAnalytics() })
       });
+      if (res.status === 401) throw new Error("로그인이 필요합니다. 로그인한 뒤 결제해 주세요.");
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(data?.error || "결제 준비에 실패했습니다.");

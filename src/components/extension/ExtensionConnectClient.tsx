@@ -188,18 +188,13 @@ export default function ExtensionConnectClient() {
           {status && !status.authenticated ? (
             <>
               {!recoveringPayment && !checkingSubscription ? (
-                <>
-                  <p style={{ marginBottom: 8 }}>
-                    로그인 없이도 <strong>이메일만으로 바로 결제</strong>할 수 있어요.
-                  </p>
-                  <p style={{ marginBottom: 12, opacity: 0.8, fontSize: 13 }}>
-                    결제 후 같은 이메일로 로그인하면 구독이 자동으로 연결됩니다.
-                  </p>
-                  <ExtensionCheckoutSummary />
-                </>
+                <p style={{ marginBottom: 8 }}>
+                  <strong>구독 결제는 로그인한 뒤에 할 수 있어요.</strong> 회원가입하거나 로그인하면 이 페이지로 돌아와
+                  결제할 수 있고, 결제한 구독은 계정에 바로 연결됩니다.
+                </p>
               ) : null}
               <p style={{ marginTop: 12, opacity: 0.8, fontSize: 13 }}>
-                결제만 먼저 하셨다면 <strong>결제에 사용한 이메일로 회원가입</strong>하면 구독이 자동으로 연결됩니다.
+                이미 결제하셨다면 <strong>결제에 사용한 이메일로 회원가입하거나 로그인</strong>하면 구독이 자동으로 연결됩니다.
               </p>
               <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                 <Link className="btn" href={`/signup?next=${encodeURIComponent(loginNext)}`}>
@@ -296,7 +291,7 @@ function ExtensionCheckoutSummary() {
     <div className="space-y-3">
       <p className="text-pretty font-semibold tabular-nums">오늘 {price}원 결제 · 부가세 포함</p>
       <p className="text-pretty text-sm leading-6">
-        오늘 결제하면 바로 이용할 수 있습니다. 결제에 사용한 이메일로 로그인하고 익스텐션을 연결해주세요.
+        오늘 결제하면 지금 로그인한 계정에 바로 적용됩니다. 이 계정에 연결된 익스텐션에서 곧바로 무제한으로 수집할 수 있어요.
       </p>
       <p className="text-pretty text-sm leading-6">
         이후 매월 자동결제됩니다. 결제창의 미래 날짜는 첫 결제일이 아닌 다음 정기결제일입니다.

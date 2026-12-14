@@ -54,42 +54,56 @@ describe("POST /api/billing/checkout", () => {
     });
   });
 
-  it("allows guest (anonymous) checkout and does not include user_id / customer_id", async () => {
+  it("rejects anonymous checkout with 401 login_required before touching Paddle", async () => {
     mocks.auth.mockResolvedValue({ userId: null });
     mocks.currentUser.mockResolvedValue(null);
 
+    for (const mode of ["redirect", "overlay"]) {
+      const res = await POST(
+        new Request("https://reviewboost.app/api/billing/checkout", {
+          method: "POST",
+          body: JSON.stringify({ plan: "extension", mode, email: "guest@example.com" }),
+          headers: { "content-type": "application/json", origin: "https://reviewboost.app" }
+        })
+      );
+
+      expect(res.status).toBe(401);
+      await expect(res.json()).resolves.toMatchObject({ code: "login_required" });
+    }
+    expect(mocks.paddleRequest).not.toHaveBeenCalled();
+    expect(mocks.paddleBrowserToken).not.toHaveBeenCalled();
+    expect(mocks.findPaddleCustomerIdByUserId).not.toHaveBeenCalled();
+    expect(mocks.recordFunnelEvent).not.toHaveBeenCalled();
+  });
+
+  it("ties a logged-in extension checkout to the account and ignores a client-supplied email", async () => {
     const res = await POST(
       new Request("https://reviewboost.app/api/billing/checkout", {
         method: "POST",
-        body: JSON.stringify({ plan: "extension", email: "guest@example.com" }),
+        body: JSON.stringify({ plan: "extension", email: "someone-else@example.com" }),
         headers: { "content-type": "application/json", origin: "https://reviewboost.app" }
       })
     );
 
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ url: "https://checkout.paddle.com/c/test" });
-    expect(mocks.findPaddleCustomerIdByUserId).not.toHaveBeenCalled();
     expect(mocks.paddleRequest).toHaveBeenCalledWith("/transactions", {
       method: "POST",
       body: {
         items: [{ price_id: "pri_123", quantity: 1 }],
         custom_data: {
+          user_id: "user-1",
           plan_tier: "extension"
         },
         customer: {
-          email_address: "guest@example.com"
+          email_address: "user@example.com"
         },
         collection_mode: "automatic",
         checkout: {
           url: "https://reviewboost.app/extension-connect?billing=success&plan=extension"
-        }
+        },
+        customer_id: "ctm_123"
       }
     });
-    expect(mocks.recordFunnelEvent).toHaveBeenCalledWith(
-      "extension_checkout_started",
-      null,
-      expect.objectContaining({ guest: true })
-    );
   });
 
   it("overlay mode returns client config without creating a transaction", async () => {
@@ -243,7 +257,7 @@ describe("POST /api/billing/checkout", () => {
     expect(mocks.recordFunnelEvent).toHaveBeenCalledWith(
       "extension_checkout_started",
       "user-1",
-      expect.objectContaining({ mode: "redirect", guest: false })
+      expect.objectContaining({ mode: "redirect" })
     );
 
     mocks.recordFunnelEvent.mockClear();

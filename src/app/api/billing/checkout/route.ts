@@ -10,13 +10,12 @@ type Body = {
   analytics?: unknown;
   plan?: "basic" | "pro" | "extension";
   mode?: "redirect" | "overlay";
-  /** 게스트(비로그인) 결제용 고객 이메일 — Paddle 고객 정보로 저장돼 나중에 계정과 연결된다. */
-  email?: string;
 };
 
 type CheckoutPlan = "basic" | "pro" | "extension";
 
 type CheckoutErrorCode =
+  | "login_required"
   | "paddle_not_configured"
   | "missing_price_id"
   | "extension_price_not_configured"
@@ -177,10 +176,19 @@ export async function POST(req: Request) {
 
   try {
     debug.paddleEnv = paddleEnv();
+    // 결제는 로그인한 계정에서만 시작한다. 게스트 결제는 구독이 계정에 붙지 않아
+    // 결제 후에도 익스텐션이 무료 한도에 걸리는 문제가 있어 2026-12-14 에 막았다.
+    // (이미 들어온 게스트 결제는 webhook → pending_subscriptions → /api/billing/claim 으로 계속 연결된다.)
     const { userId } = await auth();
-    const clerkUser = userId ? await currentUser() : null;
+    if (!userId) {
+      return Response.json(
+        { error: "로그인이 필요합니다. 로그인한 뒤 결제해 주세요.", code: "login_required" satisfies CheckoutErrorCode },
+        { status: 401, headers: { "cache-control": "no-store" } }
+      );
+    }
+    const clerkUser = await currentUser();
     const userEmail = clerkUser?.emailAddresses?.[0]?.emailAddress ?? null;
-    const user = userId ? { id: userId, email: userEmail } : null;
+    const user = { id: userId, email: userEmail };
 
     let body: Body = {};
     try {
@@ -194,10 +202,6 @@ export async function POST(req: Request) {
     debug.plan = plan;
     const analytics = sanitizeCheckoutAttribution(body.analytics);
     if (analytics.ga_session_id) analytics.ga_checkout_at = String(Date.now());
-
-    // 게스트(비로그인) 결제: 로그인 없이도 진행 가능. 이메일은 Paddle 고객 정보로
-    // 남고, 결제 후 같은 이메일로 로그인하면 구독이 자동 연결된다(웹훅 → pending → claim).
-    const guestEmail = String(body.email ?? "").trim().toLowerCase() || null;
 
     if (!isPaddleConfigured()) {
       const payload = {
@@ -261,10 +265,10 @@ export async function POST(req: Request) {
 
     // 오버레이 결제: 서버에서 트랜잭션을 만들지 않고, 클라이언트가 Paddle.js
     // Checkout.open(displayMode: overlay) 으로 직접 결제창을 띄우도록 설정값을 내려준다.
-    // (게스트도 로그인 없이 바로 결제 가능 — customer_email 은 클라이언트가 채운다)
+    // custom_data.user_id 로 웹훅이 결제를 이 계정에 바로 연결한다.
     if (mode === "overlay") {
       if (plan === "extension") {
-        await recordFunnelEvent("extension_checkout_started", user?.id ?? null, { mode: "overlay", guest: !user, ...analytics });
+        await recordFunnelEvent("extension_checkout_started", user.id, { mode: "overlay", ...analytics });
       }
       return Response.json({
         mode: "overlay",
@@ -274,9 +278,9 @@ export async function POST(req: Request) {
         clientToken: paddleBrowserToken(),
         environment: paddleEnv(),
         successUrl: checkoutUrl,
-        email: user?.email ?? guestEmail,
-        hasAccount: !!user,
-        userId: user?.id ?? null
+        email: user.email,
+        hasAccount: true,
+        userId: user.id
       });
     }
 
@@ -293,22 +297,18 @@ export async function POST(req: Request) {
       return errorResponse(payload, 500);
     }
 
-    const knownCustomerId = user ? await findPaddleCustomerIdByUserId(user.id) : null;
+    const knownCustomerId = await findPaddleCustomerIdByUserId(user.id);
 
-    // 게스트(비로그인) 결제: custom_data 에 user_id 없이 plan_tier 만 넣고,
-    // 고객 이메일을 customer.email_address 로 넘겨 웹훅에서 이메일로 계정을 연결한다.
     const checkout = await paddleRequest<PaddleCheckoutResponse>("/transactions", {
       method: "POST",
       body: {
         items: [{ price_id: priceId, quantity: 1 }],
         custom_data: {
           ...analytics,
-          ...(user ? { user_id: user.id } : {}),
+          user_id: user.id,
           plan_tier: plan
         },
-        ...(user?.email || guestEmail
-          ? { customer: { email_address: (user?.email || guestEmail) as string } }
-          : {}),
+        ...(user.email ? { customer: { email_address: user.email } } : {}),
         collection_mode: "automatic",
         checkout: {
           url: checkoutUrl
@@ -334,7 +334,7 @@ export async function POST(req: Request) {
 
     // 퍼널 ②: 결제 세션 생성 성공 후에만 기록 — 503/설정 오류가 지표를 부풀리지 않게.
     if (plan === "extension") {
-      await recordFunnelEvent("extension_checkout_started", user?.id ?? null, { mode: "redirect", guest: !user, ...analytics });
+      await recordFunnelEvent("extension_checkout_started", user.id, { mode: "redirect", ...analytics });
     }
 
     return Response.json({ url });
